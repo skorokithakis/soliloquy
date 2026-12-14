@@ -2063,6 +2063,13 @@ nav.sub {
 	font: 500 14px var(--font-mono);
 }
 
+/* The secondary auth action, "log in with google", is outlined so that the
+   password "log in" stays the only filled button in the card. */
+.auth-card .btn.ghost {
+	background: none;
+	color: var(--accent);
+}
+
 .auth-card .btn:disabled {
 	background: none;
 	border-color: var(--line);
