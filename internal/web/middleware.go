@@ -206,6 +206,10 @@ func (s *Server) feedAccessError(w http.ResponseWriter, r *http.Request, err err
 
 func publicPath(r *http.Request) bool {
 	return r.URL.Path == "/login" ||
+		// A member starts a Google login from the login page, before there is
+		// a session, and Google sends the callback without one.
+		r.URL.Path == "/login/google" ||
+		r.URL.Path == googleCallbackPath ||
 		r.URL.Path == "/signup" ||
 		r.URL.Path == "/signup/check" ||
 		strings.HasPrefix(r.URL.Path, "/invite/") ||

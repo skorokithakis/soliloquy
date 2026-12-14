@@ -37,6 +37,9 @@ type accountPageData struct {
 	// subscribe to Web Push. The script on the page reads it from the
 	// notifications section.
 	WebPushPublicKey string
+	// GoogleConnected is true when the member has linked a Google account, so
+	// the Google section offers to disconnect instead of to connect.
+	GoogleConnected bool
 }
 
 // ntfyFormValues is what the notifications form submitted. It survives a
@@ -84,6 +87,7 @@ func (s *Server) accountPageData(r *http.Request) (accountPageData, error) {
 		NtfyReplies:      user.NtfyReplies,
 		NtfyThreads:      user.NtfyThreads,
 		WebPushPublicKey: s.webPushPublicKey,
+		GoogleConnected:  user.GoogleSubject != "",
 	}
 	if user.IsAdmin {
 		data.Role = "admin"

@@ -3,21 +3,28 @@
 	<pre class="getty">{{if .OpenSignup}}a forum · open to all{{else}}a private forum · members only{{end}}
 tty1 · {{.Host}}</pre>
 
-	<form class="card auth-card" method="post" action="/login" aria-label="Log in">
+	<div class="card auth-card">
 		<div class="auth-fields">
-			{{if .Error}}<div class="err" role="alert"><span aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
-			<div class="field">
-				<label for="login">login:</label>
-				<input id="login" class="inp" name="username" value="{{.Username}}" autocomplete="username" required autofocus>
-			</div>
-			<div class="field">
-				<label for="password">password:</label>
-				<input id="password" class="inp" type="password" name="password" autocomplete="current-password" required>
-			</div>
-			<button class="btn auth-submit" type="submit"{{if .WaitSeconds}} disabled data-wait-seconds="{{.WaitSeconds}}"{{end}}>{{if .WaitSeconds}}wait {{.WaitSeconds}}s{{else}}log in{{end}}</button>
-			{{if .WaitSeconds}}<noscript><p class="auth-note">Wait {{.WaitSeconds}} seconds, then reload this page.</p></noscript>{{end}}
+			<form class="auth-fields" method="post" action="/login" aria-label="Log in">
+				{{if .Error}}<div class="err" role="alert"><span aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
+				<div class="field">
+					<label for="login">login:</label>
+					<input id="login" class="inp" name="username" value="{{.Username}}" autocomplete="username" required autofocus>
+				</div>
+				<div class="field">
+					<label for="password">password:</label>
+					<input id="password" class="inp" type="password" name="password" autocomplete="current-password" required>
+				</div>
+				<button class="btn auth-submit" type="submit"{{if .WaitSeconds}} disabled data-wait-seconds="{{.WaitSeconds}}"{{end}}>{{if .WaitSeconds}}wait {{.WaitSeconds}}s{{else}}log in{{end}}</button>
+				{{if .WaitSeconds}}<noscript><p class="auth-note">Wait {{.WaitSeconds}} seconds, then reload this page.</p></noscript>{{end}}
+			</form>
+			{{if .GoogleLogin}}
+			<form class="auth-fields" method="post" action="/login/google">
+				<button class="btn ghost auth-submit" type="submit">log in with google</button>
+			</form>
+			{{end}}
 		</div>
-	</form>
+	</div>
 
 	<p class="auth-note">{{if .OpenSignup}}No account? <a href="/signup">Sign up</a>.<br>{{else}}No account? You need an invite link from a member.<br>{{end}}Forgot your password? Ask an admin for a reset link.</p>
 </div>

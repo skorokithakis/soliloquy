@@ -34,6 +34,12 @@ const (
 	// client address, such as X-Real-IP. Empty means the app uses the address
 	// of the connection itself, which is what it sees without a proxy.
 	EnvClientIPHeader = "SOLILOQUY_CLIENT_IP_HEADER"
+	// EnvGoogleClientID and EnvGoogleClientSecret are the OAuth client used
+	// for Google login. The pair is read here rather than from the settings
+	// table so the secret does not appear on the admin page or in database
+	// backups. Google login is on only when both are set.
+	EnvGoogleClientID     = "SOLILOQUY_GOOGLE_CLIENT_ID"
+	EnvGoogleClientSecret = "SOLILOQUY_GOOGLE_CLIENT_SECRET"
 )
 
 // Config is the runtime configuration of the server.
@@ -58,6 +64,11 @@ type Config struct {
 	// address. The value comes from the client if the app is reachable
 	// directly, so only rate limits may use it.
 	ClientIPHeader string
+	// GoogleClientID and GoogleClientSecret are the OAuth client Google login
+	// uses. Both are empty when the feature is off; setting only one is an
+	// error, because a half-configured feature would fail at the callback.
+	GoogleClientID     string
+	GoogleClientSecret string
 }
 
 // Load reads configuration from environment variables and command-line
@@ -71,7 +82,9 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 		MetricsToken: strings.TrimSpace(getenv(EnvMetricsToken)),
 		// Unlike a secret, the header name is harmless in the process
 		// listing, so it also has a flag.
-		ClientIPHeader: strings.TrimSpace(getenv(EnvClientIPHeader)),
+		ClientIPHeader:     strings.TrimSpace(getenv(EnvClientIPHeader)),
+		GoogleClientID:     strings.TrimSpace(getenv(EnvGoogleClientID)),
+		GoogleClientSecret: strings.TrimSpace(getenv(EnvGoogleClientSecret)),
 	}
 
 	if value := strings.TrimSpace(getenv(EnvAllowAnyOrigin)); value != "" {
@@ -87,12 +100,28 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	flags.StringVar(&cfg.DBPath, "db", cfg.DBPath, "SQLite database file path (env "+EnvDBPath+")")
 	flags.StringVar(&cfg.BaseURL, "base-url", cfg.BaseURL, "public base URL used to build links (env "+EnvBaseURL+")")
 	flags.StringVar(&cfg.ClientIPHeader, "client-ip-header", cfg.ClientIPHeader, "header a reverse proxy sets with the real client address (env "+EnvClientIPHeader+")")
+	flags.StringVar(&cfg.GoogleClientID, "google-client-id", cfg.GoogleClientID, "Google OAuth client ID; together with the secret it turns Google login on (env "+EnvGoogleClientID+")")
+	// The flag's default is empty so that -help never prints the secret; the
+	// environment value is applied after parsing unless the flag was given.
+	envGoogleClientSecret := cfg.GoogleClientSecret
+	flags.StringVar(&cfg.GoogleClientSecret, "google-client-secret", "", "Google OAuth client secret (env "+EnvGoogleClientSecret+")")
 
 	flags.BoolVar(&cfg.AllowAnyOrigin, "allow-any-origin", cfg.AllowAnyOrigin, "accept POST requests from any Origin; disables CSRF protection, for QA only (env "+EnvAllowAnyOrigin+")")
 
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
+
+	secretGiven := false
+	flags.Visit(func(given *flag.Flag) {
+		if given.Name == "google-client-secret" {
+			secretGiven = true
+		}
+	})
+	if !secretGiven {
+		cfg.GoogleClientSecret = envGoogleClientSecret
+	}
+
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
 	}
@@ -124,6 +153,15 @@ func (c *Config) validate() error {
 	}
 
 	c.ClientIPHeader = strings.TrimSpace(c.ClientIPHeader)
+
+	c.GoogleClientID = strings.TrimSpace(c.GoogleClientID)
+	c.GoogleClientSecret = strings.TrimSpace(c.GoogleClientSecret)
+	// A missing secret would make every callback exchange fail, while a
+	// missing ID would break the authorization URL. Refusing to start beats
+	// showing a Google button that cannot work.
+	if (c.GoogleClientID == "") != (c.GoogleClientSecret == "") {
+		return errors.New("Google login needs both a client ID and a client secret")
+	}
 
 	return nil
 }

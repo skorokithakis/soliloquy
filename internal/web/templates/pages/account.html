@@ -16,6 +16,7 @@
 			<a href="#appearance">appearance</a>
 			<a href="#notifications">notifications</a>
 			<a href="#password">password</a>
+			{{if .GoogleLogin}}<a href="#google">google</a>{{end}}
 			<a href="#feeds">feeds and API</a>
 			<a href="#delete" class="red">delete account</a>
 		</nav>
@@ -158,6 +159,31 @@
 					</form>
 				</div>
 			</section>
+
+			{{if .GoogleLogin}}
+			<section id="google" class="card" aria-labelledby="google-heading">
+				<div class="card-h">
+					<h2 id="google-heading">google</h2>
+					<p>Log in with a Google account instead of your password. It opens this same account; nothing else about it changes.</p>
+				</div>
+				<div class="card-b">
+					<div class="row">
+						<span class="pill{{if .GoogleConnected}} on{{end}}" role="status">{{if .GoogleConnected}}connected{{else}}not connected{{end}}</span>
+						<span class="sp"></span>
+						{{if .GoogleConnected}}
+						<form class="inline-form" method="post" action="/account/google/disconnect">
+							<button class="btn danger" type="submit">disconnect</button>
+						</form>
+						{{else}}
+						<form class="inline-form" method="post" action="/account/google/connect">
+							<button class="btn pri" type="submit">connect google</button>
+						</form>
+						{{end}}
+					</div>
+					<p class="help">Your password keeps working either way, so disconnecting never locks you out.</p>
+				</div>
+			</section>
+			{{end}}
 
 			<section id="feeds" class="card" aria-labelledby="feeds-heading">
 				<div class="card-h">

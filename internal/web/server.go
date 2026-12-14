@@ -25,6 +25,7 @@ import (
 	"github.com/skorokithakis/soliloquy/internal/linktitle"
 	"github.com/skorokithakis/soliloquy/internal/ntfy"
 	"github.com/skorokithakis/soliloquy/internal/webpush"
+	"golang.org/x/oauth2"
 )
 
 //go:embed templates static sw.js
@@ -66,6 +67,10 @@ type Server struct {
 	// titleFetcher fetches page titles for POST /title. Tests set
 	// AllowPrivateAddresses so it can reach httptest servers on 127.0.0.1.
 	titleFetcher *linktitle.Fetcher
+	// googleOAuth is the client for Google login, or nil when the feature is
+	// off. Its endpoints are fields of the config, so tests can point them at
+	// a fake Google server instead of the real one.
+	googleOAuth *oauth2.Config
 	// metrics holds this server's private Prometheus registry and collectors.
 	metrics *metrics
 	// background tracks fire-and-forget work such as webhook deliveries and
@@ -134,6 +139,11 @@ type PageData struct {
 	// without an invite. The login page uses it to decide whether to offer a
 	// sign-up link.
 	OpenSignup bool
+	// GoogleLogin is true when the server has a Google OAuth client, which
+	// turns on the Google button on the login page and the Google section of
+	// the account page. Both pages hide their Google controls when it is
+	// false, so a forum without the client never advertises the feature.
+	GoogleLogin bool
 }
 
 // NewServer parses the embedded templates and prepares the handlers.
@@ -204,6 +214,7 @@ func NewServer(database *db.DB, cfg config.Config) (*Server, error) {
 		webPushes:        webpush.NewClient(vapid.PublicKey, vapid.PrivateKey, base.Scheme+"://"+base.Host),
 		webPushPublicKey: vapid.PublicKey,
 		titleFetcher:     linktitle.NewFetcher(),
+		googleOAuth:      newGoogleOAuth(cfg),
 		metrics:          newMetrics(database, cfg.DBPath),
 	}, nil
 }
@@ -235,6 +246,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
+	// The Google routes are registered even when the feature is off; each
+	// handler answers 404 in that case.
+	mux.HandleFunc("POST /login/google", s.handleGoogleLogin)
+	mux.HandleFunc("GET "+googleCallbackPath, s.handleGoogleCallback)
+	mux.HandleFunc("POST /account/google/connect", s.handleGoogleConnect)
+	mux.HandleFunc("POST /account/google/disconnect", s.handleGoogleDisconnect)
 	mux.HandleFunc("GET /signup", s.handleOpenSignupPage)
 	mux.HandleFunc("POST /signup", s.handleOpenSignup)
 	mux.HandleFunc("GET /signup/check", s.handleOpenUsernameCheck)
@@ -309,6 +326,7 @@ func (s *Server) pageData(r *http.Request, title string) PageData {
 		Nav:         navSection(r.URL.Path),
 		ForumName:   db.DefaultForumName,
 		BaseURL:     s.cfg.BaseURL,
+		GoogleLogin: s.googleOAuth != nil,
 	}
 	settings, err := s.db.Settings(r.Context())
 	if err != nil {

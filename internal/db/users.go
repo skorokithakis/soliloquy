@@ -13,6 +13,13 @@ var (
 	ErrInviteInvalid = errors.New("invite is invalid or has expired")
 	ErrUsernameTaken = errors.New("username is already taken")
 	ErrLastAdmin     = errors.New("the last active admin cannot delete their account")
+	// ErrGoogleSubjectTaken means another member already linked that Google
+	// account. Disabled members keep their link, so this also covers accounts
+	// that ActiveUserByGoogleSubject does not return.
+	ErrGoogleSubjectTaken = errors.New("the Google account is linked to another member")
+	// ErrUserDeleted means an account was deleted before a change could be
+	// written to it, so the update would have touched no row.
+	ErrUserDeleted = errors.New("the account is deleted")
 )
 
 // User is an account. Usernames are stored in their canonical lowercase form.
@@ -41,6 +48,10 @@ type User struct {
 	// About is the Markdown source of the profile text. It is empty when the
 	// member wrote none. Only the source is stored; it is rendered on each view.
 	About string
+	// GoogleSubject is the Google account's stable subject claim. It is empty
+	// when the member has not linked an account. The subject is the only
+	// Google data the forum stores: no email, name or picture.
+	GoogleSubject string
 }
 
 // Active reports whether the user may log in and use the site.
@@ -57,7 +68,7 @@ func (u *User) DisplayName() string {
 	return u.Username
 }
 
-const userColumns = `id, username, password_hash, is_admin, invited_by, created_at, disabled_at, deleted_at, theme, feed_token, ntfy_url, ntfy_replies, ntfy_threads, about`
+const userColumns = `id, username, password_hash, is_admin, invited_by, created_at, disabled_at, deleted_at, theme, feed_token, ntfy_url, ntfy_replies, ntfy_threads, about, google_subject`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -95,6 +106,7 @@ func scanUser(row rowScanner) (*User, error) {
 		&ntfyReplies,
 		&ntfyThreads,
 		&user.About,
+		&user.GoogleSubject,
 	); err != nil {
 		return nil, err
 	}
@@ -147,6 +159,67 @@ func (db *DB) UserByFeedToken(ctx context.Context, token string) (*User, error) 
 		return nil, err
 	}
 	return user, nil
+}
+
+// ActiveUserByGoogleSubject returns the user whose Google account has this
+// subject, or nil when no active user has it. Disabled and deleted members are
+// excluded here rather than by the caller, because a disabled member keeps the
+// link in the column and must not be logged in by it.
+func (db *DB) ActiveUserByGoogleSubject(ctx context.Context, subject string) (*User, error) {
+	// An empty subject means "no Google account"; matching it would return
+	// whichever unlinked member the planner picked.
+	if subject == "" {
+		return nil, nil
+	}
+
+	user, err := scanUser(db.QueryRowContext(ctx, `
+		SELECT `+userColumns+` FROM users
+		WHERE google_subject = ? AND disabled_at IS NULL AND deleted_at IS NULL`, subject))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
+// SetGoogleSubject links a Google account to a user, replacing any previous
+// link. The unique index on the column makes a subject that another member
+// already linked fail, so two members cannot share one Google login;
+// ErrGoogleSubjectTaken reports that case.
+//
+// A deleted row is skipped, because DeleteAccount clears the link and a connect
+// already on its way to Google could otherwise write one back onto an account
+// nothing may log in to; ErrUserDeleted reports that. Disabled members are
+// allowed, because their link is deliberately kept across a disable and the
+// login lookup is what refuses to use it.
+func (db *DB) SetGoogleSubject(ctx context.Context, userID int64, subject string) error {
+	result, err := db.ExecContext(ctx, `
+		UPDATE users SET google_subject = ? WHERE id = ? AND deleted_at IS NULL`,
+		subject, userID)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed: users.google_subject") {
+			return ErrGoogleSubjectTaken
+		}
+		return err
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return ErrUserDeleted
+	}
+	return nil
+}
+
+// ClearGoogleSubject removes a user's Google link, which turns Google login off
+// for that account until it is linked again.
+func (db *DB) ClearGoogleSubject(ctx context.Context, userID int64) error {
+	_, err := db.ExecContext(ctx, `UPDATE users SET google_subject = '' WHERE id = ?`, userID)
+	return err
 }
 
 // SetFeedToken stores a user's feed token, replacing the previous one. Callers

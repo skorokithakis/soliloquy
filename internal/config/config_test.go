@@ -1,6 +1,13 @@
 package config
 
-import "testing"
+import (
+	"errors"
+	"flag"
+	"io"
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestLoadDefaults(t *testing.T) {
 	cfg, err := Load(nil, func(string) string { return "" })
@@ -105,6 +112,80 @@ func TestClientIPHeader(t *testing.T) {
 
 func lookup(env map[string]string) func(string) string {
 	return func(key string) string { return env[key] }
+}
+
+func TestGoogleCredentials(t *testing.T) {
+	cfg, err := Load(nil, func(string) string { return "" })
+	if err != nil || cfg.GoogleClientID != "" || cfg.GoogleClientSecret != "" {
+		t.Fatalf("default: credentials = %q/%q, err = %v; want empty", cfg.GoogleClientID, cfg.GoogleClientSecret, err)
+	}
+
+	cfg, err = Load(nil, lookup(map[string]string{
+		EnvGoogleClientID:     "  client-id  ",
+		EnvGoogleClientSecret: "  client-secret  ",
+	}))
+	if err != nil || cfg.GoogleClientID != "client-id" || cfg.GoogleClientSecret != "client-secret" {
+		t.Fatalf("env: credentials = %q/%q, err = %v; want trimmed values", cfg.GoogleClientID, cfg.GoogleClientSecret, err)
+	}
+
+	cfg, err = Load([]string{
+		"-google-client-id", "flag-id",
+		"-google-client-secret", "flag-secret",
+	}, func(string) string { return "" })
+	if err != nil || cfg.GoogleClientID != "flag-id" || cfg.GoogleClientSecret != "flag-secret" {
+		t.Fatalf("flags: credentials = %q/%q, err = %v", cfg.GoogleClientID, cfg.GoogleClientSecret, err)
+	}
+
+	// An explicit flag wins over the environment; the environment secret is
+	// applied only when the flag is absent.
+	cfg, err = Load([]string{"-google-client-secret", "flag-secret"}, lookup(map[string]string{
+		EnvGoogleClientID:     "env-id",
+		EnvGoogleClientSecret: "env-secret",
+	}))
+	if err != nil || cfg.GoogleClientSecret != "flag-secret" || cfg.GoogleClientID != "env-id" {
+		t.Fatalf("flag over env: credentials = %q/%q, err = %v", cfg.GoogleClientID, cfg.GoogleClientSecret, err)
+	}
+
+	// One half of the pair is a configuration mistake that would only appear
+	// when someone tries to sign in, so it must fail at startup.
+	for name, env := range map[string]map[string]string{
+		"only ID":     {EnvGoogleClientID: "client-id"},
+		"only secret": {EnvGoogleClientSecret: "client-secret"},
+	} {
+		if _, err := Load(nil, lookup(env)); err == nil {
+			t.Errorf("%s: Load accepted half a Google client", name)
+		}
+	}
+}
+
+// TestGoogleClientSecretHiddenFromHelp checks that the secret never appears in
+// the flag usage, which an operator may paste into a bug report.
+func TestGoogleClientSecretHiddenFromHelp(t *testing.T) {
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("create pipe: %v", err)
+	}
+
+	original := os.Stderr
+	os.Stderr = write
+	_, loadErr := Load([]string{"-help"}, lookup(map[string]string{
+		EnvGoogleClientSecret: "env-secret",
+	}))
+	os.Stderr = original
+	if err := write.Close(); err != nil {
+		t.Fatalf("close pipe: %v", err)
+	}
+
+	usage, err := io.ReadAll(read)
+	if err != nil {
+		t.Fatalf("read usage: %v", err)
+	}
+	if !errors.Is(loadErr, flag.ErrHelp) {
+		t.Fatalf("Load(-help) error = %v, want flag.ErrHelp", loadErr)
+	}
+	if strings.Contains(string(usage), "env-secret") {
+		t.Errorf("-help output contains the client secret:\n%s", usage)
+	}
 }
 
 func TestMetricsToken(t *testing.T) {

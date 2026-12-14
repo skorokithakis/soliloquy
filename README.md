@@ -107,7 +107,13 @@ environment variable.
 | `-base-url` | `SOLILOQUY_BASE_URL` | `http://localhost:8080` | The public URL of the forum. |
 | `-client-ip-header` | `SOLILOQUY_CLIENT_IP_HEADER` | empty | The header your reverse proxy sets with the real client address, such as `X-Real-IP`. Empty means use the connection address. See [Client address](#client-address). |
 | `-allow-any-origin` | `SOLILOQUY_ALLOW_ANY_ORIGIN` | `false` | Turn off the `Origin` check. This turns off CSRF protection. Use it only on QA and debugging servers. |
+| `-google-client-id` | `SOLILOQUY_GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. Empty turns Google login off. See [Google login](#google-login). |
+| `-google-client-secret` | `SOLILOQUY_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. Required when the client ID is set. |
 | — | `SOLILOQUY_METRICS_TOKEN` | empty | Bearer token for `/metrics`. Read from the environment only, so it does not show up in the process list. Empty turns the endpoint off. |
+
+The two Google settings must be set together. The app refuses to start with
+only one of them, because a half-configured client would show a Google button
+that cannot finish.
 
 The base URL must be the exact URL that users type into their browser. The
 app uses it to build invite and reset links. It also rejects any form post
@@ -199,6 +205,39 @@ also:
   each new notification, and optionally for each new thread. A push has the
   author and the thread title, but not the comment text. Anyone who knows the
   topic name can read it, so use a name that is hard to guess.
+
+### Google login
+
+Members can link a Google account to their existing account and then log in
+with it. Google login only opens an account that already exists: an account
+that is not linked to a member is refused, and signing up still needs an invite
+and a password. Members link or remove their Google account in the "google"
+section of the account page. Their password keeps working either way.
+
+The feature is off unless both `SOLILOQUY_GOOGLE_CLIENT_ID` and
+`SOLILOQUY_GOOGLE_CLIENT_SECRET` are set. To turn it on, create an OAuth client
+of type "Web application" in the Google Cloud console and add
+
+```
+<BASE_URL>/login/google/callback
+```
+
+as an authorised redirect URI, with `<BASE_URL>` replaced by the site's base
+URL. The forum asks only for the `openid` scope and stores the account's
+subject identifier, so it never receives an email address, a name or a profile
+picture. The secret is never written to the database or shown on the admin
+page; pass it as an environment variable to keep it out of the process list
+too.
+
+```sh
+SOLILOQUY_BASE_URL=https://forum.example.com \
+SOLILOQUY_GOOGLE_CLIENT_ID=... \
+SOLILOQUY_GOOGLE_CLIENT_SECRET=... \
+./soliloquy
+```
+
+The redirect URI is built from the base URL, so change both together: a base
+URL that does not match the site makes Google reject the callback.
 
 ### Metrics
 

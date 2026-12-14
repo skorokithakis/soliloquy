@@ -67,6 +67,18 @@ threads must be comfortable to write and to read.
   only. Tries made during a wait are rejected and do not count as failures.
   An entry is removed when the username has had no failed login for a few
   minutes, so the memory use stays small.
+- **Google login (optional):** when the server is given a Google OAuth client
+  ID and secret, a member can link a Google account to their existing account
+  from the account page and then log in with it.
+  - Google login only signs in to an existing account. It cannot create one,
+    so sign-up still needs an invite and a password.
+  - The forum asks only for the `openid` scope and stores the account's
+    subject identifier. It does not receive or store an email address, a name
+    or a picture.
+  - A member can unlink the account from the same section. Their password
+    keeps working, so losing the link never locks them out.
+  - The feature is off unless both values are set, and both are read at
+    startup, not from the admin settings page.
 
 ### 3.2 Invite tree
 
@@ -305,7 +317,9 @@ Flags or environment variables:
 
 - listen address,
 - database file path,
-- base URL, used to build invite and reset links.
+- base URL, used to build invite and reset links,
+- optional Google OAuth client ID and secret, which turn on Google login when
+  both are set.
 
 ### Deployment
 
@@ -351,7 +365,9 @@ Flags or environment variables:
 
 ## 7. Non-goals (version 1)
 
-- Public signup, email of any kind, SSO.
+- Public signup, email of any kind, SSO. Google login is login-only for
+  existing accounts: it cannot create an account, it does not use an email
+  address, and no other provider or Workspace domain rule is supported.
 - Public write access, public profile pages and a public invite tree.
 - Downvotes, negative reactions, karma, categories, tags.
 - Live updates for visitors, live updates on pages other than the thread
