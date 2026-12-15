@@ -163,10 +163,9 @@ comments and the 50 newest notifications of one member:
 On a public forum anyone can read the threads and comments feeds. The
 notifications feed is personal, so it always needs the member's token. On a
 private forum each feed needs a secret token: members find their personal
-links in the "feeds" section of their account page, and can reset them there
-if a link leaks. The same token keeps working when the forum is switched
-between public and private. It grants read-only access and cannot be used to
-log in.
+links on their feeds and API page, and can reset them there if a link leaks.
+The same token keeps working when the forum is switched between public and
+private. It grants read-only access and cannot be used to log in.
 
 ### JSON API
 
@@ -181,11 +180,11 @@ The forum has a small read-only JSON API:
   replies appears with `deleted: true` and no author or body.
 
 Access works like the feeds. A logged-in browser session works, and so does the
-feed token from the account page as `?token=...`. On a public forum no token is
-needed. A refused request gets a 404.
+feed token from the feeds and API page as `?token=...`. On a public forum no
+token is needed. A refused request gets a 404.
 
 Members can find the full API reference, with their own tokenized links, at
-`/account/api`. The account page links to it.
+`/account/api`. The feeds and API page links to it.
 
 ### Notifications
 
@@ -194,8 +193,7 @@ comment on their thread, and an @mention. They can also follow a thread with
 the "follow" button in the line under its title. A followed thread sends one
 notification for each new comment, at any depth, through the same channels as
 the other notifications. Following is opt-in: posting a thread or a comment
-never follows it. In the "notifications" section of the account page they can
-also:
+never follows it. On the notifications page they can also:
 
 - Turn on push to the browser (Web Push). The browser shows a notification for
   each new notification even when the forum is closed, and optionally for each
@@ -211,8 +209,8 @@ also:
 Members can link a Google account to their existing account and then log in
 with it. Google login only opens an account that already exists: an account
 that is not linked to a member is refused, and signing up still needs an invite
-and a password. Members link or remove their Google account in the "google"
-section of the account page. Their password keeps working either way.
+and a password. Members link or remove their Google account on their login
+page. Their password keeps working either way.
 
 The feature is off unless both `SOLILOQUY_GOOGLE_CLIENT_ID` and
 `SOLILOQUY_GOOGLE_CLIENT_SECRET` are set. To turn it on, create an OAuth client

@@ -376,7 +376,7 @@ func (s *Server) writeUsernameCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePasswordPage(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/login", http.StatusSeeOther)
 }
 
 func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -386,7 +386,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	confirm := r.FormValue("confirm_password")
 
 	fail := func(message string) {
-		s.renderAccountError(w, r, http.StatusBadRequest, message)
+		s.renderAccountError(w, r, accountSectionLogin, http.StatusBadRequest, message)
 	}
 
 	if !auth.CheckPassword(user.PasswordHash, current) {
@@ -414,20 +414,20 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/login", http.StatusSeeOther)
 }
 
 func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	user := currentUser(r)
 
 	if !strings.EqualFold(strings.TrimSpace(r.FormValue("username")), user.Username) {
-		s.renderAccountError(w, r, http.StatusBadRequest, "Type your username to confirm.")
+		s.renderAccountError(w, r, accountSectionDelete, http.StatusBadRequest, "Type your username to confirm.")
 		return
 	}
 
 	if err := s.db.DeleteAccount(r.Context(), user.ID, s.now()); err != nil {
 		if errors.Is(err, db.ErrLastAdmin) {
-			s.renderAccountError(w, r, http.StatusBadRequest, "The last active admin cannot delete their account.")
+			s.renderAccountError(w, r, accountSectionDelete, http.StatusBadRequest, "The last active admin cannot delete their account.")
 			return
 		}
 		s.serverError(w, err)

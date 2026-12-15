@@ -307,8 +307,8 @@ func TestGoogleConnectAndDisconnectFlow(t *testing.T) {
 
 	authURL, flowCookie := startGoogleFlow(t, server, "/account/google/connect", session)
 	response := doGoogleCallback(t, server, fake.authorize(t, authURL), session, flowCookie)
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account" {
-		t.Fatalf("connect callback = %d, Location = %q; want %d, /account",
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account/login" {
+		t.Fatalf("connect callback = %d, Location = %q; want %d, /account/login",
 			response.Code, response.Header().Get("Location"), http.StatusSeeOther)
 	}
 
@@ -318,8 +318,8 @@ func TestGoogleConnectAndDisconnectFlow(t *testing.T) {
 	}
 
 	response = postForm(t, server, "/account/google/disconnect", nil, session)
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account" {
-		t.Fatalf("disconnect = %d, Location = %q; want %d, /account",
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account/login" {
+		t.Fatalf("disconnect = %d, Location = %q; want %d, /account/login",
 			response.Code, response.Header().Get("Location"), http.StatusSeeOther)
 	}
 
@@ -348,8 +348,8 @@ func TestGoogleConnectRejectsAnotherMembersSession(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("callback status = %d, want %d", response.Code, http.StatusBadRequest)
 	}
-	if body := response.Body.String(); !strings.Contains(body, "Your session changed while connecting Google.") {
-		t.Errorf("callback body does not show the session change: %q", body)
+	if body := response.Body.String(); !strings.Contains(body, "Your session changed while connecting Google.") || !strings.Contains(body, `<section id="login"`) {
+		t.Errorf("callback body does not show the session change on the login page: %q", body)
 	}
 
 	linked, err := server.db.ActiveUserByGoogleSubject(ctx, fake.subject)
@@ -491,8 +491,8 @@ func TestGoogleConnectRejectsSubjectOfAnotherMember(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("connect callback status = %d, want %d", response.Code, http.StatusBadRequest)
 	}
-	if body := response.Body.String(); !strings.Contains(body, "That Google account is linked to another member.") {
-		t.Errorf("connect callback body does not show the conflict: %q", body)
+	if body := response.Body.String(); !strings.Contains(body, "That Google account is linked to another member.") || !strings.Contains(body, `<section id="login"`) {
+		t.Errorf("connect callback body does not show the conflict on the login page: %q", body)
 	}
 
 	linked, err := server.db.ActiveUserByGoogleSubject(ctx, fake.subject)
@@ -515,9 +515,9 @@ func TestGoogleControlsFollowTheFeature(t *testing.T) {
 			t.Error("login page has no Google form")
 		}
 
-		account := doRequest(t, server, http.MethodGet, "/account", nil, session, "").Body.String()
-		if !strings.Contains(account, `href="#google"`) || !strings.Contains(account, `id="google"`) {
-			t.Error("account page has no Google section or no menu entry for it")
+		account := doRequest(t, server, http.MethodGet, "/account/login", nil, session, "").Body.String()
+		if !strings.Contains(account, `action="/account/google/connect"`) || !strings.Contains(account, "<h3>google</h3>") {
+			t.Error("account login page has no Google block")
 		}
 	})
 
@@ -531,9 +531,12 @@ func TestGoogleControlsFollowTheFeature(t *testing.T) {
 			t.Error("login page offers Google login without a client")
 		}
 
-		account := doRequest(t, server, http.MethodGet, "/account", nil, session, "").Body.String()
-		if strings.Contains(account, "account/google") || strings.Contains(account, `id="google"`) {
-			t.Error("account page shows Google settings without a client")
+		account := doRequest(t, server, http.MethodGet, "/account/login", nil, session, "").Body.String()
+		if strings.Contains(account, "account/google") || strings.Contains(account, "<h3>google</h3>") {
+			t.Error("account login page shows Google settings without a client")
+		}
+		if !strings.Contains(account, `href="/account/feeds"`) || strings.Contains(account, "google</a>") {
+			t.Error("account login page menu changed with Google off")
 		}
 	})
 }
@@ -548,15 +551,15 @@ func TestAccountPageShowsGoogleLinkState(t *testing.T) {
 
 	page := func() string {
 		t.Helper()
-		return doRequest(t, server, http.MethodGet, "/account", nil, session, "").Body.String()
+		return doRequest(t, server, http.MethodGet, "/account/login", nil, session, "").Body.String()
 	}
 
 	body := page()
 	if !strings.Contains(body, `action="/account/google/connect"`) {
-		t.Error("unlinked account page has no Connect Google button")
+		t.Error("unlinked account login page has no Connect Google button")
 	}
 	if !strings.Contains(body, ">not connected</span>") {
-		t.Error("unlinked account page does not say the account is not connected")
+		t.Error("unlinked account login page does not say the account is not connected")
 	}
 
 	if err := server.db.SetGoogleSubject(context.Background(), user.ID, "google-subject-alice"); err != nil {
@@ -565,13 +568,13 @@ func TestAccountPageShowsGoogleLinkState(t *testing.T) {
 
 	body = page()
 	if !strings.Contains(body, `action="/account/google/disconnect"`) {
-		t.Error("linked account page has no Disconnect button")
+		t.Error("linked account login page has no Disconnect button")
 	}
 	if !strings.Contains(body, ">connected</span>") {
-		t.Error("linked account page does not say the account is connected")
+		t.Error("linked account login page does not say the account is connected")
 	}
 	if strings.Contains(body, `action="/account/google/connect"`) {
-		t.Error("linked account page still offers to connect")
+		t.Error("linked account login page still offers to connect")
 	}
 }
 

@@ -122,16 +122,16 @@ func (s *Server) handleSaveNotificationSettings(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/notifications", http.StatusSeeOther)
 }
 
 // handleNtfyTest sends a test push to the saved topic URL. The user waits for
-// it, so it runs synchronously and shows the outcome on the account page.
+// it, so it runs synchronously and shows the outcome on the notifications page.
 func (s *Server) handleNtfyTest(w http.ResponseWriter, r *http.Request) {
 	user := currentUser(r)
 	result := s.sendNtfyTest(r.Context(), user)
 
-	data, err := s.accountPageData(r)
+	data, err := s.accountPageData(r, accountSectionNotifications)
 	if err != nil {
 		s.serverError(w, err)
 		return
@@ -150,7 +150,7 @@ func (s *Server) sendNtfyTest(ctx context.Context, user *db.User) string {
 	message := ntfy.Message{
 		Title: s.pushTitle(ctx),
 		Text:  ntfyTestMessage,
-		Click: s.absoluteURL("/account"),
+		Click: s.absoluteURL("/account/notifications"),
 	}
 	err := s.pushes.Send(ctx, user.NtfyURL, message)
 	s.countDelivery(metricsTargetNtfy, err)

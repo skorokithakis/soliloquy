@@ -16,8 +16,39 @@ import (
 // than bytes so that the limit is the same for every language.
 const maxAboutLength = 5000
 
+// The account area is split into one page per subject. Each value is both the
+// template section to show and the last part of the page's URL, except for
+// profile, which is served at /account.
+const (
+	accountSectionProfile       = "profile"
+	accountSectionAppearance    = "appearance"
+	accountSectionNotifications = "notifications"
+	accountSectionLogin         = "login"
+	accountSectionFeeds         = "feeds"
+	accountSectionDelete        = "delete"
+)
+
+func accountPageTitle(section string) string {
+	switch section {
+	case accountSectionAppearance:
+		return "Appearance"
+	case accountSectionNotifications:
+		return "Notifications"
+	case accountSectionLogin:
+		return "Login"
+	case accountSectionFeeds:
+		return "Feeds and API"
+	case accountSectionDelete:
+		return "Delete account"
+	default:
+		return "Account"
+	}
+}
+
 type accountPageData struct {
 	PageData
+	// Section names which account page is shown.
+	Section      string
 	Joined       string
 	Role         string
 	InvitedBy    string
@@ -58,25 +89,28 @@ type apiDocsPageData struct {
 	ThreadPattern string
 }
 
-func (s *Server) handleAccountPage(w http.ResponseWriter, r *http.Request) {
-	data, err := s.accountPageData(r)
-	if err != nil {
-		s.serverError(w, err)
-		return
+func (s *Server) handleAccountPage(section string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := s.accountPageData(r, section)
+		if err != nil {
+			s.serverError(w, err)
+			return
+		}
+		s.render(w, "account", data)
 	}
-	s.render(w, "account", data)
 }
 
-func (s *Server) accountPageData(r *http.Request) (accountPageData, error) {
+func (s *Server) accountPageData(r *http.Request, section string) (accountPageData, error) {
 	user := currentUser(r)
-	// The page always shows the feed URLs, so the token is created the first
-	// time the account page is opened.
+	// The layout advertises the member's feeds on every logged-in page, so the
+	// token is created the first time any account page is opened.
 	if _, err := s.ensureFeedToken(r, user); err != nil {
 		return accountPageData{}, err
 	}
 
 	data := accountPageData{
-		PageData:         s.pageData(r, "Account"),
+		PageData:         s.pageData(r, accountPageTitle(section)),
+		Section:          section,
 		Joined:           user.CreatedAt.Format("2006-01-02"),
 		Role:             "user",
 		InvitedBy:        "(root)",
@@ -136,8 +170,8 @@ func (s *Server) ensureFeedToken(r *http.Request, user *db.User) (string, error)
 }
 
 // handleAPIDocsPage shows the member their tokenized API URLs and documents the
-// endpoints. The page needs a session like the rest of /account, so it never
-// appears for visitors.
+// endpoints. The page needs a session like the other account pages, so it
+// never appears for visitors.
 func (s *Server) handleAPIDocsPage(w http.ResponseWriter, r *http.Request) {
 	token, err := s.ensureFeedToken(r, currentUser(r))
 	if err != nil {
@@ -153,10 +187,10 @@ func (s *Server) handleAPIDocsPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "api_docs", data)
 }
 
-// renderAccountError re-renders the account page with a message, so password
-// and deletion errors stay on the page that owns those forms.
-func (s *Server) renderAccountError(w http.ResponseWriter, r *http.Request, status int, message string) {
-	data, err := s.accountPageData(r)
+// renderAccountError re-renders the account page that owns a form with a
+// message, so password, Google and deletion errors stay beside their controls.
+func (s *Server) renderAccountError(w http.ResponseWriter, r *http.Request, section string, status int, message string) {
+	data, err := s.accountPageData(r, section)
 	if err != nil {
 		s.serverError(w, err)
 		return
@@ -165,11 +199,11 @@ func (s *Server) renderAccountError(w http.ResponseWriter, r *http.Request, stat
 	s.renderStatus(w, status, "account", data)
 }
 
-// renderAccountNtfy re-renders the account page after a push settings error,
-// keeping the submitted values so the user can fix the URL instead of
+// renderAccountNtfy re-renders the notifications page after a push settings
+// error, keeping the submitted values so the user can fix the URL instead of
 // retyping the whole form.
 func (s *Server) renderAccountNtfy(w http.ResponseWriter, r *http.Request, status int, values ntfyFormValues, message, testResult string) {
-	data, err := s.accountPageData(r)
+	data, err := s.accountPageData(r, accountSectionNotifications)
 	if err != nil {
 		s.serverError(w, err)
 		return
@@ -202,7 +236,7 @@ func (s *Server) handleSaveAbout(w http.ResponseWriter, r *http.Request) {
 		about = ""
 	}
 	if utf8.RuneCountInString(about) > maxAboutLength {
-		data, err := s.accountPageData(r)
+		data, err := s.accountPageData(r, accountSectionProfile)
 		if err != nil {
 			s.serverError(w, err)
 			return
@@ -219,7 +253,7 @@ func (s *Server) handleSaveAbout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/account#profile", http.StatusSeeOther)
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
 func (s *Server) handleSetTheme(w http.ResponseWriter, r *http.Request) {
@@ -227,7 +261,7 @@ func (s *Server) handleSetTheme(w http.ResponseWriter, r *http.Request) {
 	switch theme {
 	case "auto", "light", "dark":
 	default:
-		s.renderAccountError(w, r, http.StatusBadRequest, "Choose auto, light or dark.")
+		s.renderAccountError(w, r, accountSectionAppearance, http.StatusBadRequest, "Choose auto, light or dark.")
 		return
 	}
 
@@ -236,7 +270,7 @@ func (s *Server) handleSetTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/appearance", http.StatusSeeOther)
 }
 
 // handleResetFeedToken replaces the user's feed token, which makes every old
@@ -252,7 +286,7 @@ func (s *Server) handleResetFeedToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/feeds", http.StatusSeeOther)
 }
 
 func sessionEndsText(expiresAt, now time.Time) string {

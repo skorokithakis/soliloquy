@@ -473,7 +473,7 @@ func TestAccountFeedsSectionCreatesAndResetsToken(t *testing.T) {
 	alice := createTestUser(t, server, "alice", false)
 	cookie := signIn(t, server, alice)
 
-	body := doRequest(t, server, http.MethodGet, "/account", nil, cookie, "").Body.String()
+	body := doRequest(t, server, http.MethodGet, "/account/feeds", nil, cookie, "").Body.String()
 	for _, want := range []string{
 		"feeds",
 		"/feeds/threads?token=",
@@ -485,7 +485,7 @@ func TestAccountFeedsSectionCreatesAndResetsToken(t *testing.T) {
 		`data-copy="` + testBaseURL + `/feeds/threads?token=`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("account page does not contain %q", want)
+			t.Errorf("feeds page does not contain %q", want)
 		}
 	}
 
@@ -495,18 +495,18 @@ func TestAccountFeedsSectionCreatesAndResetsToken(t *testing.T) {
 	}
 	token := stored.FeedToken
 	if token == "" {
-		t.Fatal("viewing the account page did not create a feed token")
+		t.Fatal("viewing the feeds page did not create a feed token")
 	}
 
 	// Viewing the page again must keep the same link.
-	doRequest(t, server, http.MethodGet, "/account", nil, cookie, "")
+	doRequest(t, server, http.MethodGet, "/account/feeds", nil, cookie, "")
 	stored, err = server.db.UserByID(context.Background(), alice.ID)
 	if err != nil || stored == nil || stored.FeedToken != token {
 		t.Fatalf("feed token changed on a second view: %+v, %v", stored, err)
 	}
 
 	response := postForm(t, server, "/account/feeds/reset", nil, cookie)
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account" {
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account/feeds" {
 		t.Fatalf("reset status = %d, Location = %q", response.Code, response.Header().Get("Location"))
 	}
 
@@ -547,8 +547,8 @@ func TestLayoutAdvertisesFeeds(t *testing.T) {
 	alice := createTestUser(t, server, "alice", false)
 	cookie := signIn(t, server, alice)
 
-	// The account page creates the token, so later pages can advertise it.
-	doRequest(t, server, http.MethodGet, "/account", nil, cookie, "")
+	// The feeds page creates the token, so later pages can advertise it.
+	doRequest(t, server, http.MethodGet, "/account/feeds", nil, cookie, "")
 	body := doRequest(t, server, http.MethodGet, "/", nil, cookie, "").Body.String()
 	for _, want := range []string{
 		`rel="alternate" type="application/rss+xml"`,
@@ -574,7 +574,7 @@ func TestLayoutAdvertisesFeeds(t *testing.T) {
 		t.Error("public visitor page advertises a tokenized feed")
 	}
 
-	// The personal notifications feed stays on the account page.
+	// The personal notifications feed stays on the feeds and API page.
 	if strings.Contains(body, "/feeds/notifications") {
 		t.Error("layout advertises the notifications feed")
 	}

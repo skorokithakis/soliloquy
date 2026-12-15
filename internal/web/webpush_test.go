@@ -115,10 +115,10 @@ func TestWebPushSubscribeAndUnsubscribe(t *testing.T) {
 	// 65-byte P-256 point and 22 for the 16-byte auth secret.
 	keys := map[string]string{"p256dh": strings.Repeat("BFw", 29), "auth": strings.Repeat("x", 22)}
 
-	// The account page gives the browser the key it subscribes with.
-	page := doRequest(t, server, http.MethodGet, "/account", nil, aliceCookie, "").Body.String()
+	// The notifications page gives the browser the key it subscribes with.
+	page := doRequest(t, server, http.MethodGet, "/account/notifications", nil, aliceCookie, "").Body.String()
 	if !strings.Contains(page, `data-web-push-key="`+server.webPushPublicKey+`"`) {
-		t.Errorf("account page does not carry the VAPID public key in data-web-push-key")
+		t.Errorf("notifications page does not carry the VAPID public key in data-web-push-key")
 	}
 
 	response := postJSON(t, server, "/account/push/subscribe", map[string]any{

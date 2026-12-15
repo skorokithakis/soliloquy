@@ -113,7 +113,7 @@ func TestAccountNtfySettings(t *testing.T) {
 	alice := createTestUser(t, server, "alice", false)
 	cookie := signIn(t, server, alice)
 
-	body := doRequest(t, server, http.MethodGet, "/account", nil, cookie, "").Body.String()
+	body := doRequest(t, server, http.MethodGet, "/account/notifications", nil, cookie, "").Body.String()
 	for _, want := range []string{
 		`action="/account/notifications"`,
 		`name="ntfy_url"`,
@@ -123,7 +123,7 @@ func TestAccountNtfySettings(t *testing.T) {
 		`<span class="pill">off</span>`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("account page does not contain %q", want)
+			t.Errorf("notifications page does not contain %q", want)
 		}
 	}
 	if strings.Contains(body, `name="ntfy_threads" checked`) {
@@ -159,7 +159,7 @@ func TestAccountNtfySettings(t *testing.T) {
 		"ntfy_replies": {"on"},
 		"ntfy_threads": {"on"},
 	}, cookie)
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account" {
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/account/notifications" {
 		t.Fatalf("save status = %d, Location = %q", response.Code, response.Header().Get("Location"))
 	}
 	stored, err = server.db.UserByID(context.Background(), alice.ID)
@@ -170,7 +170,7 @@ func TestAccountNtfySettings(t *testing.T) {
 		t.Errorf("stored settings = %+v", stored)
 	}
 
-	body = doRequest(t, server, http.MethodGet, "/account", nil, cookie, "").Body.String()
+	body = doRequest(t, server, http.MethodGet, "/account/notifications", nil, cookie, "").Body.String()
 	for _, want := range []string{
 		`value="https://ntfy.sh/a-secret-topic"`,
 		`<span class="pill on">on</span>`,
@@ -178,7 +178,7 @@ func TestAccountNtfySettings(t *testing.T) {
 		`name="ntfy_threads" checked`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("account page does not contain %q", want)
+			t.Errorf("notifications page does not contain %q", want)
 		}
 	}
 
@@ -234,8 +234,8 @@ func TestAccountNtfyTest(t *testing.T) {
 	if request.Message.Title != db.DefaultForumName {
 		t.Errorf("push title = %q, want the forum name", request.Message.Title)
 	}
-	if request.Message.Click != testBaseURL+"/account" {
-		t.Errorf("push click = %q, want the account page", request.Message.Click)
+	if request.Message.Click != testBaseURL+"/account/notifications" {
+		t.Errorf("push click = %q, want the notifications page", request.Message.Click)
 	}
 
 	// A rejected push names the status but never repeats the URL.

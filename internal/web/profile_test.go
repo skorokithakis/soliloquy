@@ -132,11 +132,11 @@ func TestProfilePageRendersAboutSafely(t *testing.T) {
 	}
 
 	// Only the member's own view of their profile offers the edit link.
-	if strings.Contains(body, `href="/account#profile"`) {
+	if strings.Contains(body, `href="/account">edit your profile`) {
 		t.Error("another member's profile shows the edit link")
 	}
 	ownBody := doRequest(t, server, http.MethodGet, "/u/alice", nil, aliceCookie, "").Body.String()
-	if !strings.Contains(ownBody, `href="/account#profile"`) {
+	if !strings.Contains(ownBody, `href="/account">edit your profile ›</a>`) {
 		t.Error("own profile does not link to the profile editor")
 	}
 

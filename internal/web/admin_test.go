@@ -350,8 +350,8 @@ func TestDeleteOwnAccount(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Errorf("last admin delete status = %d, want %d", response.Code, http.StatusBadRequest)
 	}
-	if !strings.Contains(response.Body.String(), "last active admin") {
-		t.Error("last-admin error message is missing")
+	if body := response.Body.String(); !strings.Contains(body, "last active admin") || !strings.Contains(body, `<section id="delete"`) {
+		t.Error("last-admin error message is missing or not shown on the delete page")
 	}
 
 	secondAdmin := createTestUser(t, server, "second", true)

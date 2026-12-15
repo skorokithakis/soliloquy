@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="account-page">
 	<div class="pagehead">
-		<h1 class="pt"><span class="p">~/</span>account</h1>
+		<h1 class="pt"><span class="p">~/</span>account{{if ne .Section "profile"}}/{{.Section}}{{end}}</h1>
 		<span class="sp"></span>
 		<form class="inline-form" method="post" action="/logout">
 			<button class="btn" type="submit">log out</button>
@@ -12,17 +12,21 @@
 
 	<div class="layout">
 		<nav class="toc" aria-label="Account sections">
-			<a href="#profile" aria-current="true">profile</a>
-			<a href="#appearance">appearance</a>
-			<a href="#notifications">notifications</a>
-			<a href="#password">password</a>
-			{{if .GoogleLogin}}<a href="#google">google</a>{{end}}
-			<a href="#feeds">feeds and API</a>
-			<a href="#delete" class="red">delete account</a>
+			<a href="/account"{{if eq .Section "profile"}} aria-current="page"{{end}}>profile</a>
+			<a href="/account/appearance"{{if eq .Section "appearance"}} aria-current="page"{{end}}>appearance</a>
+			<a href="/account/notifications"{{if eq .Section "notifications"}} aria-current="page"{{end}}>notifications</a>
+			<a href="/account/login"{{if eq .Section "login"}} aria-current="page"{{end}}>login</a>
+			<a href="/account/feeds"{{if eq .Section "feeds"}} aria-current="page"{{end}}>feeds and API</a>
+			<a href="/account/delete" class="red"{{if eq .Section "delete"}} aria-current="page"{{end}}>delete account</a>
 		</nav>
 
 		<div class="stack">
+			{{if eq .Section "profile"}}
 			<section id="profile" class="card" aria-label="Profile">
+				<div class="card-h">
+					<h2>profile</h2>
+					<p>Who you are on the forum.</p>
+				</div>
 				<div class="term" role="group" aria-label="Your account">
 					<div><span class="ps">$</span> whoami</div>
 					<dl class="kv">
@@ -58,13 +62,17 @@
 					</form>
 				</div>
 			</section>
-
+			{{else if eq .Section "appearance"}}
 			<section id="appearance" class="card" aria-labelledby="appearance-heading">
 				<div class="card-h">
 					<h2 id="appearance-heading">appearance</h2>
-					<p>Saved to your account, so it follows you to other browsers.</p>
+					<p>How the forum looks for you.</p>
 				</div>
-				<div class="card-b">
+				<div class="sub">
+					<div class="sub-h">
+						<h3>theme</h3>
+						<span class="where">saved to your account, so it follows you to other browsers</span>
+					</div>
 					<form method="post" action="/account/theme">
 						<fieldset class="seg" aria-label="Theme">
 							<label><input type="radio" name="theme" value="auto"{{if eq .Theme "auto"}} checked{{end}}><span>system</span></label>
@@ -76,7 +84,7 @@
 					</form>
 				</div>
 			</section>
-
+			{{else if eq .Section "notifications"}}
 			<section id="notifications" class="card" aria-labelledby="notifications-heading" data-web-push-key="{{.WebPushPublicKey}}">
 				<div class="card-h">
 					<h2 id="notifications-heading">notifications</h2>
@@ -132,13 +140,17 @@
 					</form>
 				</div>
 			</section>
-
-			<section id="password" class="card" aria-labelledby="password-heading">
+			{{else if eq .Section "login"}}
+			<section id="login" class="card" aria-labelledby="login-heading">
 				<div class="card-h">
-					<h2 id="password-heading">password</h2>
-					<p>Changing it signs you out of all your other sessions.</p>
+					<h2 id="login-heading">login</h2>
+					<p>How you get into your account.</p>
 				</div>
-				<div class="card-b">
+				<div class="sub">
+					<div class="sub-h">
+						<h3>password</h3>
+						<span class="where">changing it signs you out of all your other sessions</span>
+					</div>
 					<form method="post" action="/password">
 						<div class="field">
 							<label for="current-password">current password</label>
@@ -158,18 +170,16 @@
 						<p class="help">Forgot it? There is no email here. Ask an admin for a reset link.</p>
 					</form>
 				</div>
-			</section>
-
-			{{if .GoogleLogin}}
-			<section id="google" class="card" aria-labelledby="google-heading">
-				<div class="card-h">
-					<h2 id="google-heading">google</h2>
-					<p>Log in with a Google account instead of your password. It opens this same account; nothing else about it changes.</p>
-				</div>
-				<div class="card-b">
-					<div class="row">
-						<span class="pill{{if .GoogleConnected}} on{{end}}" role="status">{{if .GoogleConnected}}connected{{else}}not connected{{end}}</span>
+				{{if .GoogleLogin}}
+				<div class="sub">
+					<div class="sub-h">
+						<h3>google</h3>
+						<span class="where">log in with a Google account instead of your password</span>
 						<span class="sp"></span>
+						<span class="pill{{if .GoogleConnected}} on{{end}}" role="status">{{if .GoogleConnected}}connected{{else}}not connected{{end}}</span>
+					</div>
+					<p class="help">It opens this same account; nothing else about it changes. Your password keeps working either way, so disconnecting never locks you out.</p>
+					<div class="row">
 						{{if .GoogleConnected}}
 						<form class="inline-form" method="post" action="/account/google/disconnect">
 							<button class="btn danger" type="submit">disconnect</button>
@@ -180,17 +190,20 @@
 						</form>
 						{{end}}
 					</div>
-					<p class="help">Your password keeps working either way, so disconnecting never locks you out.</p>
 				</div>
+				{{end}}
 			</section>
-			{{end}}
-
+			{{else if eq .Section "feeds"}}
 			<section id="feeds" class="card" aria-labelledby="feeds-heading">
 				<div class="card-h">
 					<h2 id="feeds-heading">feeds and API</h2>
-					<p>Private RSS links. The same token also works for the JSON API (<a class="underline" href="/account/api">API documentation</a>). Anyone with a link can read the forum, so keep them secret.</p>
+					<p>Read the forum from a feed reader or a script. One secret token opens all of it.</p>
 				</div>
-				<div class="card-b">
+				<div class="sub">
+					<div class="sub-h">
+						<h3>RSS feeds</h3>
+						<span class="where">private links for a feed reader</span>
+					</div>
 					<div class="feeds">
 						<span>threads</span>
 						<input class="inp wide" type="text" readonly aria-label="Threads feed URL" value="{{.ThreadsFeedURL}}">
@@ -202,13 +215,29 @@
 						<input class="inp wide" type="text" readonly aria-label="Notifications feed URL" value="{{.NotificationsFeedURL}}">
 						<button class="btn" type="button" data-copy="{{.NotificationsFeedURL}}" aria-label="Copy notifications feed URL">copy</button>
 					</div>
-					<form class="row feeds-actions" method="post" action="/account/feeds/reset" data-confirm="Make a new token? Your current feed links and API calls with the old token stop working.">
-						<button class="btn" type="submit">make a new token</button>
-						<span class="where">all three links and API calls with the old token stop working at once</span>
+				</div>
+				<div class="sub">
+					<div class="sub-h">
+						<h3>JSON API</h3>
+						<span class="where">uses the same token</span>
+						<span class="sp"></span>
+						<a class="accent where" href="/account/api">API documentation ›</a>
+					</div>
+				</div>
+				<div class="sub">
+					<div class="sub-h">
+						<h3>token</h3>
+						<span class="where">anyone with a link can read the forum, so keep it secret</span>
+					</div>
+					<form method="post" action="/account/feeds/reset" data-confirm="Make a new token? Your current feed links and API calls with the old token stop working.">
+						<div class="row">
+							<button class="btn" type="submit">make a new token</button>
+							<span class="where">all three links and API calls with the old token stop working at once</span>
+						</div>
 					</form>
 				</div>
 			</section>
-
+			{{else if eq .Section "delete"}}
 			<section id="delete" class="dz" aria-labelledby="delete-heading">
 				<div class="card-h">
 					<h2 id="delete-heading">delete account</h2>
@@ -232,6 +261,7 @@
 					</form>
 				</div>
 			</section>
+			{{end}}
 		</div>
 	</div>
 </div>

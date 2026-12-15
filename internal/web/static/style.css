@@ -2444,6 +2444,10 @@ nav.sub {
 	font: 12px var(--font-mono);
 }
 
+.account-page .where.accent {
+	color: var(--accent);
+}
+
 .account-page .help {
 	margin: 0;
 	color: var(--muted);
@@ -2594,18 +2598,6 @@ nav.sub {
 	font: 12px var(--font-mono);
 }
 
-.account-page .feeds-actions {
-	padding-top: 14px;
-	border-top: 1px solid var(--line2);
-}
-
-/* The reset form is a row like the design's, not the stacked form the other
-   cards use, so the explanation sits next to the button. */
-.account-page .card-b > .feeds-actions {
-	flex-direction: row;
-	gap: 10px;
-}
-
 .account-page .delete-form {
 	display: flex;
 	flex-direction: column;
@@ -2621,9 +2613,11 @@ nav.sub {
 	.account-page .toc {
 		position: static;
 		flex-direction: row;
+		/* The menu is navigation between pages, so it wraps instead of
+		   scrolling sideways: every page stays visible. */
+		flex-wrap: wrap;
 		gap: 4px;
 		padding-bottom: 4px;
-		overflow-x: auto;
 	}
 
 	.account-page .toc a {

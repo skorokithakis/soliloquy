@@ -235,19 +235,19 @@ func (s *Server) finishGoogleConnect(w http.ResponseWriter, r *http.Request, sub
 		return
 	}
 	if linked != nil && linked.ID != user.ID {
-		s.renderAccountError(w, r, http.StatusBadRequest, "That Google account is linked to another member.")
+		s.renderAccountError(w, r, accountSectionLogin, http.StatusBadRequest, "That Google account is linked to another member.")
 		return
 	}
 
 	err = s.db.SetGoogleSubject(r.Context(), user.ID, subject)
 	switch {
 	case errors.Is(err, db.ErrGoogleSubjectTaken):
-		s.renderAccountError(w, r, http.StatusBadRequest, "That Google account is linked to another member.")
+		s.renderAccountError(w, r, accountSectionLogin, http.StatusBadRequest, "That Google account is linked to another member.")
 		return
 	case errors.Is(err, db.ErrUserDeleted):
-		// The account was deleted during this request. Rendering the account
-		// page would use the stale user and could create a new feed token, so
-		// send the browser to the login page instead.
+		// The account was deleted during this request. Rendering the login
+		// page of the account area would use the stale user and could create a
+		// new feed token, so send the browser to the login page instead.
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	case err != nil:
@@ -255,7 +255,7 @@ func (s *Server) finishGoogleConnect(w http.ResponseWriter, r *http.Request, sub
 		return
 	}
 
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/login", http.StatusSeeOther)
 }
 
 // handleGoogleDisconnect removes the member's Google link. They keep their
@@ -271,7 +271,7 @@ func (s *Server) handleGoogleDisconnect(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, "/account/login", http.StatusSeeOther)
 }
 
 // googleFlow is the pending sign-in that the cookie carries.
@@ -335,12 +335,12 @@ func (s *Server) clearGoogleFlowCookie(w http.ResponseWriter) {
 
 // googleStateError rejects a callback whose state cookie is missing or does not
 // match. The intent cannot be trusted without the cookie, so the page is chosen
-// by whether the visitor has a session: an error on the account page would
-// otherwise send a signed-out visitor to a page behind the login.
+// by whether the visitor has a session: an error on the account login page
+// would otherwise send a signed-out visitor to a page behind the login.
 func (s *Server) googleStateError(w http.ResponseWriter, r *http.Request) {
 	const message = "Your Google sign-in link has expired. Start again."
 	if currentUser(r) != nil {
-		s.renderAccountError(w, r, http.StatusBadRequest, message)
+		s.renderAccountError(w, r, accountSectionLogin, http.StatusBadRequest, message)
 		return
 	}
 	s.renderStatus(w, http.StatusBadRequest, "login", loginPageData{
@@ -350,15 +350,15 @@ func (s *Server) googleStateError(w http.ResponseWriter, r *http.Request) {
 }
 
 // googleFlowError shows a failed Google sign-in on the page that started it:
-// the login page for a sign-in and the account page for a connection, which
-// also keeps the member's session and the rest of that page in place.
+// the login page for a sign-in and the account login page for a connection,
+// which also keeps the member's session and the rest of that page in place.
 func (s *Server) googleFlowError(w http.ResponseWriter, r *http.Request, status int, intent, message string) {
 	if intent == googleIntentConnect {
 		if currentUser(r) == nil {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		s.renderAccountError(w, r, status, message)
+		s.renderAccountError(w, r, accountSectionLogin, status, message)
 		return
 	}
 

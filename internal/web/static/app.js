@@ -1327,8 +1327,8 @@ document.addEventListener("click", (event) => {
 	});
 });
 
-// Account page: picking a theme changes the page at once and saves the choice
-// in the background. The form still submits normally when JavaScript is
+// Appearance page: picking a theme changes the page at once and saves the
+// choice in the background. The form still submits normally when JavaScript is
 // unavailable, so the save button is only hidden once this script runs.
 const themeSave = document.querySelector("[data-theme-save]");
 const themeForm = themeSave && themeSave.form;
@@ -1392,9 +1392,9 @@ if (themeForm) {
 	});
 }
 
-// Keep a section menu in step with the section being read. The account page
-// uses it for its sidebar and the thread page for its table of contents.
-// Without this script the link marked in the HTML stays marked.
+// Keep a section menu in step with the section being read. The thread page
+// uses it for its table of contents. Without this script the link marked in
+// the HTML stays marked.
 function trackSectionMenu(menu, selector) {
 	if (!menu) {
 		return;
@@ -1449,7 +1449,6 @@ function trackSectionMenu(menu, selector) {
 	updateCurrent();
 }
 
-trackSectionMenu(document.querySelector(".account-page .toc"), 'a[href^="#"]');
 trackSectionMenu(document.querySelector(".thread-page .toc"), 'ol a[href^="#"]');
 
 // Filter the admin user table in the browser. Without JavaScript every row is
@@ -2211,7 +2210,11 @@ const pushThreadsCheckbox = document.querySelector("[data-push-threads-checkbox]
 const pushHomeScreenHint = document.querySelector("[data-push-home-screen-hint]");
 const pushError = document.querySelector("[data-push-error]");
 const logoutForm = document.querySelector('form[action="/logout"]');
-if (pushSection && pushButton && pushStatus && pushThreads && pushThreadsCheckbox && pushHomeScreenHint && pushError) {
+const pushControls = pushSection && pushButton && pushStatus && pushThreads && pushThreadsCheckbox && pushHomeScreenHint && pushError;
+// The push controls exist only on the notifications page, but the log out
+// button is on every account page. Logout cleanup and the page-load re-send
+// must run on all of them, so they sit outside the controls-only branch.
+if (logoutForm || pushControls) {
 	const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 	// iPadOS reports itself as a Mac with a touch screen.
 	const iOSDevice = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -2234,6 +2237,10 @@ if (pushSection && pushButton && pushStatus && pushThreads && pushThreadsCheckbo
 	let operation = Promise.resolve();
 
 	const updatePush = () => {
+		// Only the notifications page has controls to update.
+		if (!pushControls) {
+			return;
+		}
 		pushHomeScreenHint.hidden = !needsHomeScreen;
 		pushStatus.hidden = false;
 		if (!supported || needsHomeScreen) {
@@ -2310,80 +2317,82 @@ if (pushSection && pushButton && pushStatus && pushThreads && pushThreadsCheckbo
 			threads,
 		});
 
-	pushButton.addEventListener("click", () => {
-		operation = (async () => {
-			busy = true;
-			pushError.hidden = true;
-			updatePush();
-			let newSubscription = null;
-			try {
-				if (subscription) {
-					const endpoint = subscription.endpoint;
-					await subscription.unsubscribe();
-					// The browser is unsubscribed from here on, but the page
-					// keeps the subscription until the server has removed its
-					// row too, so a failed removal leaves "turn off" to retry
-					// it with. Unsubscribing again a subscription the browser
-					// already dropped resolves without an error.
-					if (!(await postPush("/account/push/unsubscribe", { endpoint }))) {
-						throw new Error("unsubscribe failed");
+	if (pushControls) {
+		pushButton.addEventListener("click", () => {
+			operation = (async () => {
+				busy = true;
+				pushError.hidden = true;
+				updatePush();
+				let newSubscription = null;
+				try {
+					if (subscription) {
+						const endpoint = subscription.endpoint;
+						await subscription.unsubscribe();
+						// The browser is unsubscribed from here on, but the page
+						// keeps the subscription until the server has removed its
+						// row too, so a failed removal leaves "turn off" to retry
+						// it with. Unsubscribing again a subscription the browser
+						// already dropped resolves without an error.
+						if (!(await postPush("/account/push/unsubscribe", { endpoint }))) {
+							throw new Error("unsubscribe failed");
+						}
+						subscription = null;
+						saved = false;
+					} else {
+						await Notification.requestPermission();
+						await navigator.serviceWorker.register("/sw.js");
+						const registration = await navigator.serviceWorker.ready;
+						newSubscription = await registration.pushManager.subscribe({
+							userVisibleOnly: true,
+							applicationServerKey: urlBase64ToUint8Array(pushSection.dataset.webPushKey),
+						});
+						if (!(await saveSubscription(newSubscription, pushThreadsEnabled()))) {
+							throw new Error("subscribe failed");
+						}
+						subscription = newSubscription;
+						saved = true;
 					}
-					subscription = null;
-					saved = false;
-				} else {
-					await Notification.requestPermission();
-					await navigator.serviceWorker.register("/sw.js");
-					const registration = await navigator.serviceWorker.ready;
-					newSubscription = await registration.pushManager.subscribe({
-						userVisibleOnly: true,
-						applicationServerKey: urlBase64ToUint8Array(pushSection.dataset.webPushKey),
-					});
-					if (!(await saveSubscription(newSubscription, pushThreadsEnabled()))) {
+				} catch (error) {
+					// A subscription the server does not know about would show as
+					// 'on' but never push, so it is removed again. When turning off
+					// fails before the browser unsubscribes, the subscription still
+					// exists and the page keeps offering to turn it off.
+					pushError.hidden = false;
+					if (newSubscription) {
+						await newSubscription.unsubscribe();
+					}
+				} finally {
+					// The rollback above can throw, and the controls must come
+					// back whatever happened.
+					busy = false;
+					updatePush();
+				}
+			})();
+		});
+
+		pushThreadsCheckbox.addEventListener("change", () => {
+			operation = (async () => {
+				const threads = pushThreadsCheckbox.checked;
+				busy = true;
+				pushError.hidden = true;
+				updatePush();
+				setPushThreadsEnabled(threads);
+				try {
+					if (!(await saveSubscription(subscription, threads))) {
 						throw new Error("subscribe failed");
 					}
-					subscription = newSubscription;
-					saved = true;
+				} catch (error) {
+					// The server kept the old value, so the stored choice goes back
+					// to it.
+					setPushThreadsEnabled(!threads);
+					pushError.hidden = false;
+				} finally {
+					busy = false;
+					updatePush();
 				}
-			} catch (error) {
-				// A subscription the server does not know about would show as
-				// 'on' but never push, so it is removed again. When turning off
-				// fails before the browser unsubscribes, the subscription still
-				// exists and the page keeps offering to turn it off.
-				pushError.hidden = false;
-				if (newSubscription) {
-					await newSubscription.unsubscribe();
-				}
-			} finally {
-				// The rollback above can throw, and the controls must come
-				// back whatever happened.
-				busy = false;
-				updatePush();
-			}
-		})();
-	});
-
-	pushThreadsCheckbox.addEventListener("change", () => {
-		operation = (async () => {
-			const threads = pushThreadsCheckbox.checked;
-			busy = true;
-			pushError.hidden = true;
-			updatePush();
-			setPushThreadsEnabled(threads);
-			try {
-				if (!(await saveSubscription(subscription, threads))) {
-					throw new Error("subscribe failed");
-				}
-			} catch (error) {
-				// The server kept the old value, so the stored choice goes back
-				// to it.
-				setPushThreadsEnabled(!threads);
-				pushError.hidden = false;
-			} finally {
-				busy = false;
-				updatePush();
-			}
-		})();
-	});
+			})();
+		});
+	}
 
 	// Logging out removes the server's row for this browser first. The
 	// browser keeps its subscription across sessions, so without this the
@@ -2421,7 +2430,9 @@ if (pushSection && pushButton && pushStatus && pushThreads && pushThreadsCheckbo
 	// A browser that already has a subscription sends it again, so the row
 	// belongs to the member who is signed in now, and a row the server has
 	// removed (the push service expired it, or another session removed it)
-	// is recreated. Push is shown as on only once that succeeds.
+	// is recreated. Push is shown as on only once that succeeds. This runs on
+	// every account page, because the browser can have a subscription from
+	// any of them.
 	operation = (async () => {
 		busy = true;
 		updatePush();
@@ -2432,7 +2443,7 @@ if (pushSection && pushButton && pushStatus && pushThreads && pushThreadsCheckbo
 		if (subscription) {
 			if (await saveSubscription(subscription, pushThreadsEnabled())) {
 				saved = true;
-			} else {
+			} else if (pushControls) {
 				pushError.hidden = false;
 			}
 		}
