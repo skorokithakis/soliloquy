@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/skorokithakis/soliloquy/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### Features
+
+* add optional Google login for linked accounts (SYM-502) ([a648469](https://github.com/skorokithakis/soliloquy/commit/a648469aa0bfb7700057545a90d531295f5a8ec7))
+* split the account page into one page per subject (SYM-508) ([29829f4](https://github.com/skorokithakis/soliloquy/commit/29829f4f819cac57255e2a5047cbb69edbe4c25e))
+
+
+### Bug Fixes
+
+* show the Google login button as an outlined secondary button (SYM-502) ([c8270e7](https://github.com/skorokithakis/soliloquy/commit/c8270e7dc72da14a661e4bd2df09a5bb406fb5ee))
+* stop the linked comment highlight from covering the comment text (SYM-384) ([5dd9ace](https://github.com/skorokithakis/soliloquy/commit/5dd9acef1cba45f640cf91d8f71b1d5684b7ce99))
+
 ## [0.4.0](https://github.com/skorokithakis/soliloquy/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 
